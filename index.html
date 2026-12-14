@@ -39,7 +39,7 @@
   .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); border-radius: 999px; padding: 3px 4px 3px 12px; }
   .split-list { display: grid; gap: 6px; margin-top: 4px; }
   .split-item { display: grid; grid-template-columns: auto 1fr 70px 90px; gap: 8px; align-items: center; }
-  .split-item .share { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .split-item .share { text-align: end; color: var(--muted); font-variant-numeric: tabular-nums; }
   .split-item input[type=number] { padding: 4px 6px; }
   ul.plain { list-style: none; margin: 0; padding: 0; }
   ul.plain li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -57,81 +57,103 @@
   .toast.show { opacity: 1; }
   .error { color: var(--owe); font-size: 13px; min-height: 18px; margin-top: 6px; }
   footer { margin-top: 24px; text-align: center; }
+  [dir=rtl] body { font-family: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+  .num { direction: ltr; unicode-bidi: isolate; }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1><span>Even</span>Split</h1>
-    <div class="row" style="max-width:420px">
-      <input id="groupName" type="text" aria-label="Group name" placeholder="Group name, e.g. Trip to Tikjda">
-      <input id="currency" class="shrink" style="width:80px" type="text" aria-label="Currency" placeholder="DA">
+    <div class="row" style="max-width:560px">
+      <input id="groupName" type="text" data-i18n-placeholder="groupNamePlaceholder" data-i18n-aria="groupNamePlaceholder">
+      <input id="currency" class="shrink" style="width:80px" type="text" data-i18n-aria="currency" placeholder="DA">
+      <select id="lang" class="shrink" style="width:auto" data-i18n-aria="language"></select>
     </div>
   </header>
 
   <div class="grid">
     <section class="card">
-      <h2>People</h2>
+      <h2 data-i18n="people"></h2>
       <form id="personForm" class="row">
-        <input id="personName" type="text" placeholder="Add a name" autocomplete="off" maxlength="40">
-        <button class="primary shrink" type="submit">Add</button>
+        <input id="personName" type="text" data-i18n-placeholder="addName" autocomplete="off" maxlength="40">
+        <button class="primary shrink" type="submit" data-i18n="add"></button>
       </form>
       <div id="people" class="chips"></div>
       <div id="personError" class="error"></div>
     </section>
 
     <section class="card">
-      <h2>Add an expense</h2>
+      <h2 data-i18n="addExpenseTitle"></h2>
       <form id="expenseForm">
         <div class="row">
-          <input id="desc" type="text" placeholder="What was it? e.g. Groceries" maxlength="80">
-          <input id="amount" class="shrink" style="width:120px" type="text" inputmode="decimal" placeholder="Amount">
+          <input id="desc" type="text" data-i18n-placeholder="descPlaceholder" maxlength="80">
+          <input id="amount" class="shrink" style="width:120px" type="text" inputmode="decimal" data-i18n-placeholder="amount">
         </div>
-        <label class="field" for="paidBy">Paid by</label>
+        <label class="field" for="paidBy" data-i18n="paidBy"></label>
         <select id="paidBy"></select>
-        <label class="field">Split between <span class="muted">(tick who shares it; raise a weight if someone takes a bigger part)</span></label>
+        <label class="field"><span data-i18n="splitBetween"></span> <span class="muted" data-i18n="splitHint"></span></label>
         <div id="splitList" class="split-list"></div>
         <div id="expenseError" class="error"></div>
-        <button class="primary" type="submit">Add expense</button>
+        <button class="primary" type="submit" data-i18n="addExpense"></button>
       </form>
     </section>
 
     <section class="card">
-      <h2>Balances</h2>
+      <h2 data-i18n="balances"></h2>
       <ul id="balances" class="plain"></ul>
     </section>
 
     <section class="card">
-      <h2>Settle up</h2>
+      <h2 data-i18n="settleUp"></h2>
       <ul id="transfers" class="plain"></ul>
       <div class="actions">
-        <button id="copySummary" type="button">Copy summary</button>
+        <button id="copySummary" type="button" data-i18n="copySummary"></button>
       </div>
     </section>
 
     <section class="card wide">
-      <h2>Expenses</h2>
+      <h2 data-i18n="expenses"></h2>
       <ul id="expenses" class="plain"></ul>
       <div class="actions">
-        <button id="shareLink" type="button">Copy share link</button>
-        <button id="exportJson" type="button">Export file</button>
-        <button id="importJson" type="button">Import file</button>
+        <button id="shareLink" type="button" data-i18n="copyShareLink"></button>
+        <button id="exportJson" type="button" data-i18n="exportFile"></button>
+        <button id="importJson" type="button" data-i18n="importFile"></button>
         <input id="importFile" type="file" accept="application/json,.json" hidden>
-        <button id="resetAll" type="button">Start over</button>
+        <button id="resetAll" type="button" data-i18n="startOver"></button>
       </div>
     </section>
   </div>
-  <footer class="muted">Everything stays in this browser. Nothing is sent anywhere.</footer>
+  <footer class="muted" data-i18n="footer"></footer>
 </main>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="split.js"></script>
+<script src="i18n.js"></script>
 <script>
 (function () {
   'use strict';
   var S = window.EvenSplit;
+  var I = window.EvenSplitI18n;
   var KEY = 'evensplit.v1';
+  var LANG_KEY = 'evensplit.lang';
   var state = load();
+  var lang = loadLang();
+
+  function loadLang() {
+    try { var saved = localStorage.getItem(LANG_KEY); if (saved && I.STRINGS[saved]) return saved; } catch (e) {}
+    return I.detect(navigator.languages || [navigator.language]);
+  }
+  function t(key, params) { return I.translate(lang, key, params); }
+  function applyLanguage() {
+    var info = I.langInfo(lang);
+    document.documentElement.lang = info.code;
+    document.documentElement.dir = info.dir;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder]'), function (el) { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+    $('lang').value = lang;
+  }
 
   function blank() { return { name: '', currency: '', people: [], expenses: [] }; }
   function load() {
@@ -147,7 +169,7 @@
   function copy(text, done) {
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { toast(done); }, fallback);
     else fallback();
-    function fallback() { window.prompt('Copy this:', text); }
+    function fallback() { window.prompt(t('copyPrompt'), text); }
   }
   function involved(name) { return state.expenses.some(function (e) { return e.paidBy === name || (e.shares[name] || 0) > 0; }); }
 
@@ -158,8 +180,8 @@
     document.title = state.name ? state.name + ' · EvenSplit' : 'EvenSplit';
 
     $('people').innerHTML = state.people.length ? state.people.map(function (p, i) {
-      return '<span class="chip">' + esc(p) + '<button class="link" type="button" data-remove-person="' + i + '" aria-label="Remove ' + esc(p) + '">×</button></span>';
-    }).join('') : '<span class="empty">Add the people who share costs.</span>';
+      return '<span class="chip">' + esc(p) + '<button class="link" type="button" data-remove-person="' + i + '" aria-label="' + esc(t('removePerson', { name: p })) + '">×</button></span>';
+    }).join('') : '<span class="empty">' + esc(t('emptyPeople')) + '</span>';
 
     var prevPaid = $('paidBy').value;
     $('paidBy').innerHTML = state.people.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('');
@@ -172,9 +194,9 @@
       return '<div class="split-item" data-person="' + i + '">' +
         '<input type="checkbox" id="sp' + i + '"' + (on ? ' checked' : '') + '>' +
         '<label for="sp' + i + '">' + esc(p) + '</label>' +
-        '<input type="number" min="1" max="99" step="1" value="' + w + '" aria-label="Weight for ' + esc(p) + '">' +
+        '<input type="number" min="1" max="99" step="1" value="' + w + '" aria-label="' + esc(t('weightFor', { name: p })) + '">' +
         '<span class="share num"></span></div>';
-    }).join('') || '<span class="empty">Add people first.</span>';
+    }).join('') || '<span class="empty">' + esc(t('addPeopleFirst')) + '</span>';
     previewSplit();
 
     var bal = S.computeBalances(state.people, state.expenses);
@@ -182,25 +204,25 @@
     var max = Math.max.apply(null, [1].concat(names.map(function (n) { return Math.abs(bal[n]); })));
     $('balances').innerHTML = names.length ? names.map(function (n) {
       var v = bal[n], pct = Math.round(Math.abs(v) / max * 50);
-      var bar = v === 0 ? '' : '<i style="' + (v > 0 ? 'left:50%;background:var(--owed)' : 'right:50%;background:var(--owe)') + ';width:' + pct + '%"></i>';
-      var label = v > 0 ? 'is owed' : v < 0 ? 'owes' : 'is square';
-      return '<li style="display:block"><div class="row"><span>' + esc(n) + ' <span class="muted">' + label + '</span></span>' +
+      var bar = v === 0 ? '' : '<i style="' + (v > 0 ? 'inset-inline-start:50%;background:var(--owed)' : 'inset-inline-end:50%;background:var(--owe)') + ';width:' + pct + '%"></i>';
+      var label = t(v > 0 ? 'isOwed' : v < 0 ? 'owes' : 'isSquare');
+      return '<li style="display:block"><div class="row"><span>' + esc(n) + ' <span class="muted">' + esc(label) + '</span></span>' +
         '<span class="num shrink ' + (v > 0 ? 'owed' : v < 0 ? 'owe' : '') + '">' + (v === 0 ? '' : money(Math.abs(v))) + '</span></div>' +
         '<div class="bar">' + bar + '</div></li>';
-    }).join('') : '<li class="empty">No one yet.</li>';
+    }).join('') : '<li class="empty">' + esc(t('noOneYet')) + '</li>';
 
-    var tr = S.settle(bal);
-    $('transfers').innerHTML = tr.length ? tr.map(function (t) {
-      return '<li class="transfer"><span><b>' + esc(t.from) + '</b> pays <b>' + esc(t.to) + '</b></span><span class="num">' + money(t.amount) + '</span></li>';
-    }).join('') : '<li class="empty">' + (state.expenses.length ? 'Everyone is square.' : 'Add an expense to see who pays whom.') + '</li>';
+    var trs = S.settle(bal);
+    $('transfers').innerHTML = trs.length ? trs.map(function (tr) {
+      return '<li class="transfer"><span>' + esc(t('pays', { from: '\u0001' + tr.from + '\u0002', to: '\u0001' + tr.to + '\u0002' })).replace(/\u0001/g, '<b>').replace(/\u0002/g, '</b>') + '</span><span class="num">' + money(tr.amount) + '</span></li>';
+    }).join('') : '<li class="empty">' + esc(t(state.expenses.length ? 'everyoneSquare' : 'addExpenseToSee')) + '</li>';
 
     $('expenses').innerHTML = state.expenses.length ? state.expenses.slice().reverse().map(function (e) {
       var who = Object.keys(e.shares).filter(function (n) { return e.shares[n] > 0; });
       var weighted = who.some(function (n) { return e.shares[n] !== 1; });
-      var split = who.length === state.people.length && !weighted ? 'everyone' : who.map(function (n) { return esc(n) + (weighted ? ' ×' + e.shares[n] : ''); }).join(', ');
-      return '<li><span><b>' + esc(e.desc || 'Expense') + '</b><br><span class="muted">' + esc(e.paidBy) + ' paid · split with ' + split + (e.date ? ' · ' + esc(e.date) : '') + '</span></span>' +
-        '<span class="row shrink"><span class="num">' + money(e.amount) + '</span><button class="link" type="button" data-remove-expense="' + esc(e.id) + '" aria-label="Delete expense">×</button></span></li>';
-    }).join('') : '<li class="empty">No expenses yet.</li>';
+      var split = who.length === state.people.length && !weighted ? esc(t('everyone')) : who.map(function (n) { return esc(n) + (weighted ? ' ×' + e.shares[n] : ''); }).join(', ');
+      return '<li><span><b>' + esc(e.desc || t('expenseDefault')) + '</b><br><span class="muted">' + esc(t('expenseLine', { payer: '\u0001', who: '\u0002' })).replace('\u0001', esc(e.paidBy)).replace('\u0002', split) + (e.date ? ' · ' + esc(e.date) : '') + '</span></span>' +
+        '<span class="row shrink"><span class="num">' + money(e.amount) + '</span><button class="link" type="button" data-remove-expense="' + esc(e.id) + '" aria-label="' + esc(t('deleteExpense')) + '">×</button></span></li>';
+    }).join('') : '<li class="empty">' + esc(t('noExpenses')) + '</li>';
   }
 
   function readSplit(keyed) {
@@ -234,14 +256,14 @@
     var name = $('personName').value.trim().replace(/\s+/g, ' ');
     $('personError').textContent = '';
     if (!name) return;
-    if (state.people.some(function (p) { return p.toLowerCase() === name.toLowerCase(); })) { $('personError').textContent = name + ' is already in the group.'; return; }
+    if (state.people.some(function (p) { return p.toLowerCase() === name.toLowerCase(); })) { $('personError').textContent = t('dupPerson', { name: name }); return; }
     state.people.push(name); $('personName').value = ''; save(); render(); $('personName').focus();
   });
 
   $('people').addEventListener('click', function (ev) {
     var i = ev.target.getAttribute('data-remove-person'); if (i === null) return;
     var name = state.people[+i];
-    if (involved(name)) { $('personError').textContent = name + ' is part of an expense. Delete those expenses first.'; return; }
+    if (involved(name)) { $('personError').textContent = t('personInvolved', { name: name }); return; }
     state.people.splice(+i, 1); save(); render();
   });
 
@@ -251,35 +273,35 @@
   $('expenseForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var err = $('expenseError'); err.textContent = '';
-    if (!state.people.length) { err.textContent = 'Add people first.'; return; }
+    if (!state.people.length) { err.textContent = t('addPeopleFirst'); return; }
     var cents = S.toCents($('amount').value);
-    if (!(cents > 0)) { err.textContent = 'Enter an amount like 1500 or 12.50.'; return; }
+    if (!(cents > 0)) { err.textContent = t('errAmount'); return; }
     var shares = {};
     readSplit(false).forEach(function (r) { if (r.on) shares[r.name] = r.w; });
-    if (!Object.keys(shares).length) { err.textContent = 'Tick at least one person to split with.'; return; }
+    if (!Object.keys(shares).length) { err.textContent = t('errSplit'); return; }
     state.expenses.push({ id: uid(), desc: $('desc').value.trim(), amount: cents, paidBy: $('paidBy').value, shares: shares, date: new Date().toISOString().slice(0, 10) });
     $('desc').value = ''; $('amount').value = '';
-    save(); render(); toast('Expense added'); $('desc').focus();
+    save(); render(); toast(t('toastAdded')); $('desc').focus();
   });
 
   $('expenses').addEventListener('click', function (ev) {
     var id = ev.target.getAttribute('data-remove-expense'); if (id === null) return;
     var e = state.expenses.find(function (x) { return x.id === id; });
-    if (!e || !confirm('Delete "' + (e.desc || 'Expense') + '" (' + money(e.amount) + ')?')) return;
+    if (!e || !confirm(t('confirmDelete', { desc: e.desc || t('expenseDefault'), amount: money(e.amount) }))) return;
     state.expenses = state.expenses.filter(function (x) { return x.id !== id; }); save(); render();
   });
 
   $('copySummary').addEventListener('click', function () {
-    var tr = S.settle(S.computeBalances(state.people, state.expenses));
+    var trs = S.settle(S.computeBalances(state.people, state.expenses));
     var total = state.expenses.reduce(function (a, e) { return a + e.amount; }, 0);
-    var lines = [(state.name || 'Our group') + ': ' + money(total) + ' spent in ' + state.expenses.length + ' expense' + (state.expenses.length === 1 ? '' : 's') + '.'];
-    lines = lines.concat(tr.length ? tr.map(function (t) { return '• ' + t.from + ' pays ' + t.to + ' ' + money(t.amount); }) : ['Everyone is square.']);
-    copy(lines.join('\n'), 'Summary copied');
+    var lines = [t('summary', { name: state.name || t('ourGroup'), total: money(total), n: state.expenses.length })];
+    lines = lines.concat(trs.length ? trs.map(function (tr) { return t('summaryPays', { from: tr.from, to: tr.to, amount: money(tr.amount) }); }) : [t('everyoneSquare')]);
+    copy(lines.join('\n'), t('toastSummary'));
   });
 
   $('shareLink').addEventListener('click', function () {
     var url = location.href.split('#')[0] + '#g=' + S.encodeState(state);
-    copy(url, 'Share link copied');
+    copy(url, t('toastLink'));
   });
 
   $('exportJson').addEventListener('click', function () {
@@ -294,13 +316,13 @@
     var f = this.files[0]; if (!f) return;
     f.text().then(function (txt) {
       var s = S.validateState(JSON.parse(txt));
-      if (confirm('Replace the current group with "' + (s.name || 'imported group') + '"?')) { state = s; save(); render(); toast('Group imported'); }
-    }).catch(function () { alert('That file is not an EvenSplit group.'); });
+      if (confirm(t('confirmImport', { name: s.name || t('importedGroup') }))) { state = s; save(); render(); toast(t('toastImported')); }
+    }).catch(function () { alert(t('badFile')); });
     this.value = '';
   });
 
   $('resetAll').addEventListener('click', function () {
-    if (confirm('Clear all people and expenses?')) { state = blank(); save(); render(); }
+    if (confirm(t('confirmReset'))) { state = blank(); save(); render(); }
   });
 
   // Open a shared link: #g=...
@@ -310,12 +332,20 @@
     try {
       var s = S.decodeState(m[1]);
       var hasData = state.people.length || state.expenses.length;
-      if (!hasData || confirm('Open the shared group "' + (s.name || 'group') + '"? It replaces what you have here.')) { state = s; save(); }
-    } catch (e) { alert('That share link is broken or incomplete.'); }
+      if (!hasData || confirm(t('confirmShared', { name: s.name || t('group') }))) { state = s; save(); }
+    } catch (e) { alert(t('badLink')); }
     history.replaceState(null, '', location.pathname + location.search);
   }
   window.addEventListener('hashchange', function () { fromHash(); render(); });
 
+  $('lang').innerHTML = I.LANGS.map(function (l) { return '<option value="' + l.code + '">' + esc(l.label) + '</option>'; }).join('');
+  $('lang').addEventListener('change', function () {
+    lang = I.STRINGS[this.value] ? this.value : 'en';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    applyLanguage(); render();
+  });
+
+  applyLanguage();
   fromHash();
   render();
 })();

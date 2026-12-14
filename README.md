@@ -13,6 +13,7 @@ EvenSplit is a single web page. There is no account, no server and no install: o
 - **Share it.** "Copy share link" puts the whole group in a link (inside the part after `#`, which browsers never send to a server). Anyone who opens it sees the same group. "Copy summary" gives a short text to paste in your group chat.
 - **Keep it.** Export the group to a `.json` file and import it later, on any device.
 - **Any currency.** Type the label you use (DA, €, $…). It accepts amounts like `1500`, `12.50`, `12,50` or `3 000,50`.
+- **English, Français, العربية.** Pick a language at the top. Arabic switches the whole layout to right-to-left. Your choice is remembered, and on a first visit the app follows your browser's language.
 - Works on phones, and follows your system's light or dark mode.
 
 ## Run it
@@ -46,7 +47,7 @@ Needs Node.js 18 or newer.
 npm test
 ```
 
-The tests cover amount parsing, exact cent splitting, balances, and 300 random groups that check every settle-up list brings everyone to exactly zero in at most N − 1 payments. They also check that share links survive names like "Béjaïa".
+The tests cover amount parsing, exact cent splitting, balances, and 300 random groups that check every settle-up list brings everyone to exactly zero in at most N − 1 payments. They also check that share links survive names like "Béjaïa", and that every French and Arabic string exists and keeps its placeholders.
 
 ## Files
 
@@ -54,7 +55,9 @@ The tests cover amount parsing, exact cent splitting, balances, and 300 random g
 | --- | --- |
 | `index.html` | The app: layout, styles and screen logic |
 | `split.js` | Money maths: parsing, splitting, balances, settling, share links |
+| `i18n.js` | Translations (English, French, Arabic) and language detection |
 | `test/split.test.js` | Tests for `split.js` |
+| `test/i18n.test.js` | Tests for the translations |
 
 ## License
 
