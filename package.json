@@ -1,0 +1,11 @@
+{
+  "name": "evensplit",
+  "version": "1.0.0",
+  "description": "Split shared expenses with friends and settle up in a few transfers. One HTML file, works offline.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/split.test.js",
+    "start": "python3 -m http.server 8000"
+  }
+}

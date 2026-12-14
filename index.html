@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EvenSplit</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --line: #e4e2dc;
+    --accent: #2f6f5e; --accent-soft: #e3efe9; --owe: #b4472f; --owed: #2f6f5e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16171a; --card: #1f2024; --text: #ececee; --muted: #9a9aa2; --line: #2e2f35;
+            --accent: #6cc2a6; --accent-soft: #23332d; --owe: #e38a73; --owed: #6cc2a6; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 15px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .wide { grid-column: 1 / -1; }
+  input, select, button { font: inherit; color: inherit; }
+  input[type=text], input[type=number], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.link { border: 0; background: none; padding: 2px 6px; color: var(--muted); }
+  button.link:hover { color: var(--owe); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .row > .shrink { flex: 0 0 auto; }
+  label.field { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); border-radius: 999px; padding: 3px 4px 3px 12px; }
+  .split-list { display: grid; gap: 6px; margin-top: 4px; }
+  .split-item { display: grid; grid-template-columns: auto 1fr 70px 90px; gap: 8px; align-items: center; }
+  .split-item .share { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .split-item input[type=number] { padding: 4px 6px; }
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  ul.plain li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  ul.plain li:last-child { border-bottom: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .owe { color: var(--owe); } .owed { color: var(--owed); }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 4px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; top: 0; bottom: 0; }
+  .transfer { font-size: 16px; }
+  .transfer b { font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .error { color: var(--owe); font-size: 13px; min-height: 18px; margin-top: 6px; }
+  footer { margin-top: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span>Even</span>Split</h1>
+    <div class="row" style="max-width:420px">
+      <input id="groupName" type="text" aria-label="Group name" placeholder="Group name, e.g. Trip to Tikjda">
+      <input id="currency" class="shrink" style="width:80px" type="text" aria-label="Currency" placeholder="DA">
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>People</h2>
+      <form id="personForm" class="row">
+        <input id="personName" type="text" placeholder="Add a name" autocomplete="off" maxlength="40">
+        <button class="primary shrink" type="submit">Add</button>
+      </form>
+      <div id="people" class="chips"></div>
+      <div id="personError" class="error"></div>
+    </section>
+
+    <section class="card">
+      <h2>Add an expense</h2>
+      <form id="expenseForm">
+        <div class="row">
+          <input id="desc" type="text" placeholder="What was it? e.g. Groceries" maxlength="80">
+          <input id="amount" class="shrink" style="width:120px" type="text" inputmode="decimal" placeholder="Amount">
+        </div>
+        <label class="field" for="paidBy">Paid by</label>
+        <select id="paidBy"></select>
+        <label class="field">Split between <span class="muted">(tick who shares it; raise a weight if someone takes a bigger part)</span></label>
+        <div id="splitList" class="split-list"></div>
+        <div id="expenseError" class="error"></div>
+        <button class="primary" type="submit">Add expense</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Balances</h2>
+      <ul id="balances" class="plain"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Settle up</h2>
+      <ul id="transfers" class="plain"></ul>
+      <div class="actions">
+        <button id="copySummary" type="button">Copy summary</button>
+      </div>
+    </section>
+
+    <section class="card wide">
+      <h2>Expenses</h2>
+      <ul id="expenses" class="plain"></ul>
+      <div class="actions">
+        <button id="shareLink" type="button">Copy share link</button>
+        <button id="exportJson" type="button">Export file</button>
+        <button id="importJson" type="button">Import file</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+        <button id="resetAll" type="button">Start over</button>
+      </div>
+    </section>
+  </div>
+  <footer class="muted">Everything stays in this browser. Nothing is sent anywhere.</footer>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="split.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.EvenSplit;
+  var KEY = 'evensplit.v1';
+  var state = load();
+
+  function blank() { return { name: '', currency: '', people: [], expenses: [] }; }
+  function load() {
+    try { var raw = localStorage.getItem(KEY); if (raw) return S.validateState(JSON.parse(raw)); } catch (e) {}
+    return blank();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(c) { return S.formatCents(c) + (state.currency ? ' ' + state.currency : ''); }
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function copy(text, done) {
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { toast(done); }, fallback);
+    else fallback();
+    function fallback() { window.prompt('Copy this:', text); }
+  }
+  function involved(name) { return state.expenses.some(function (e) { return e.paidBy === name || (e.shares[name] || 0) > 0; }); }
+
+  // ---------- rendering ----------
+  function render() {
+    $('groupName').value = state.name;
+    $('currency').value = state.currency;
+    document.title = state.name ? state.name + ' · EvenSplit' : 'EvenSplit';
+
+    $('people').innerHTML = state.people.length ? state.people.map(function (p, i) {
+      return '<span class="chip">' + esc(p) + '<button class="link" type="button" data-remove-person="' + i + '" aria-label="Remove ' + esc(p) + '">×</button></span>';
+    }).join('') : '<span class="empty">Add the people who share costs.</span>';
+
+    var prevPaid = $('paidBy').value;
+    $('paidBy').innerHTML = state.people.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('');
+    if (state.people.indexOf(prevPaid) >= 0) $('paidBy').value = prevPaid;
+
+    var prevSplit = readSplit(true);
+    $('splitList').innerHTML = state.people.map(function (p, i) {
+      var prev = prevSplit[p];
+      var on = prev ? prev.on : true, w = prev ? prev.w : 1;
+      return '<div class="split-item" data-person="' + i + '">' +
+        '<input type="checkbox" id="sp' + i + '"' + (on ? ' checked' : '') + '>' +
+        '<label for="sp' + i + '">' + esc(p) + '</label>' +
+        '<input type="number" min="1" max="99" step="1" value="' + w + '" aria-label="Weight for ' + esc(p) + '">' +
+        '<span class="share num"></span></div>';
+    }).join('') || '<span class="empty">Add people first.</span>';
+    previewSplit();
+
+    var bal = S.computeBalances(state.people, state.expenses);
+    var names = Object.keys(bal);
+    var max = Math.max.apply(null, [1].concat(names.map(function (n) { return Math.abs(bal[n]); })));
+    $('balances').innerHTML = names.length ? names.map(function (n) {
+      var v = bal[n], pct = Math.round(Math.abs(v) / max * 50);
+      var bar = v === 0 ? '' : '<i style="' + (v > 0 ? 'left:50%;background:var(--owed)' : 'right:50%;background:var(--owe)') + ';width:' + pct + '%"></i>';
+      var label = v > 0 ? 'is owed' : v < 0 ? 'owes' : 'is square';
+      return '<li style="display:block"><div class="row"><span>' + esc(n) + ' <span class="muted">' + label + '</span></span>' +
+        '<span class="num shrink ' + (v > 0 ? 'owed' : v < 0 ? 'owe' : '') + '">' + (v === 0 ? '' : money(Math.abs(v))) + '</span></div>' +
+        '<div class="bar">' + bar + '</div></li>';
+    }).join('') : '<li class="empty">No one yet.</li>';
+
+    var tr = S.settle(bal);
+    $('transfers').innerHTML = tr.length ? tr.map(function (t) {
+      return '<li class="transfer"><span><b>' + esc(t.from) + '</b> pays <b>' + esc(t.to) + '</b></span><span class="num">' + money(t.amount) + '</span></li>';
+    }).join('') : '<li class="empty">' + (state.expenses.length ? 'Everyone is square.' : 'Add an expense to see who pays whom.') + '</li>';
+
+    $('expenses').innerHTML = state.expenses.length ? state.expenses.slice().reverse().map(function (e) {
+      var who = Object.keys(e.shares).filter(function (n) { return e.shares[n] > 0; });
+      var weighted = who.some(function (n) { return e.shares[n] !== 1; });
+      var split = who.length === state.people.length && !weighted ? 'everyone' : who.map(function (n) { return esc(n) + (weighted ? ' ×' + e.shares[n] : ''); }).join(', ');
+      return '<li><span><b>' + esc(e.desc || 'Expense') + '</b><br><span class="muted">' + esc(e.paidBy) + ' paid · split with ' + split + (e.date ? ' · ' + esc(e.date) : '') + '</span></span>' +
+        '<span class="row shrink"><span class="num">' + money(e.amount) + '</span><button class="link" type="button" data-remove-expense="' + esc(e.id) + '" aria-label="Delete expense">×</button></span></li>';
+    }).join('') : '<li class="empty">No expenses yet.</li>';
+  }
+
+  function readSplit(keyed) {
+    var out = keyed ? {} : [];
+    Array.prototype.forEach.call(document.querySelectorAll('#splitList .split-item'), function (row) {
+      var name = state.people[+row.dataset.person];
+      var on = row.querySelector('input[type=checkbox]').checked;
+      var w = Math.max(1, Math.min(99, parseInt(row.querySelector('input[type=number]').value, 10) || 1));
+      if (keyed) { if (name !== undefined) out[name] = { on: on, w: w }; }
+      else out.push({ name: name, on: on, w: w, row: row });
+    });
+    return out;
+  }
+
+  function previewSplit() {
+    var rows = readSplit(false);
+    var cents = S.toCents($('amount').value);
+    var active = rows.filter(function (r) { return r.on; });
+    rows.forEach(function (r) { r.row.querySelector('.share').textContent = ''; });
+    if (!active.length || !(cents > 0)) return;
+    var parts = S.splitByWeights(cents, active.map(function (r) { return r.w; }));
+    active.forEach(function (r, i) { r.row.querySelector('.share').textContent = S.formatCents(parts[i]); });
+  }
+
+  // ---------- events ----------
+  $('groupName').addEventListener('input', function () { state.name = this.value; save(); document.title = state.name ? state.name + ' · EvenSplit' : 'EvenSplit'; });
+  $('currency').addEventListener('change', function () { state.currency = this.value.trim().slice(0, 6); save(); render(); });
+
+  $('personForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('personName').value.trim().replace(/\s+/g, ' ');
+    $('personError').textContent = '';
+    if (!name) return;
+    if (state.people.some(function (p) { return p.toLowerCase() === name.toLowerCase(); })) { $('personError').textContent = name + ' is already in the group.'; return; }
+    state.people.push(name); $('personName').value = ''; save(); render(); $('personName').focus();
+  });
+
+  $('people').addEventListener('click', function (ev) {
+    var i = ev.target.getAttribute('data-remove-person'); if (i === null) return;
+    var name = state.people[+i];
+    if (involved(name)) { $('personError').textContent = name + ' is part of an expense. Delete those expenses first.'; return; }
+    state.people.splice(+i, 1); save(); render();
+  });
+
+  $('splitList').addEventListener('input', previewSplit);
+  $('amount').addEventListener('input', previewSplit);
+
+  $('expenseForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var err = $('expenseError'); err.textContent = '';
+    if (!state.people.length) { err.textContent = 'Add people first.'; return; }
+    var cents = S.toCents($('amount').value);
+    if (!(cents > 0)) { err.textContent = 'Enter an amount like 1500 or 12.50.'; return; }
+    var shares = {};
+    readSplit(false).forEach(function (r) { if (r.on) shares[r.name] = r.w; });
+    if (!Object.keys(shares).length) { err.textContent = 'Tick at least one person to split with.'; return; }
+    state.expenses.push({ id: uid(), desc: $('desc').value.trim(), amount: cents, paidBy: $('paidBy').value, shares: shares, date: new Date().toISOString().slice(0, 10) });
+    $('desc').value = ''; $('amount').value = '';
+    save(); render(); toast('Expense added'); $('desc').focus();
+  });
+
+  $('expenses').addEventListener('click', function (ev) {
+    var id = ev.target.getAttribute('data-remove-expense'); if (id === null) return;
+    var e = state.expenses.find(function (x) { return x.id === id; });
+    if (!e || !confirm('Delete "' + (e.desc || 'Expense') + '" (' + money(e.amount) + ')?')) return;
+    state.expenses = state.expenses.filter(function (x) { return x.id !== id; }); save(); render();
+  });
+
+  $('copySummary').addEventListener('click', function () {
+    var tr = S.settle(S.computeBalances(state.people, state.expenses));
+    var total = state.expenses.reduce(function (a, e) { return a + e.amount; }, 0);
+    var lines = [(state.name || 'Our group') + ': ' + money(total) + ' spent in ' + state.expenses.length + ' expense' + (state.expenses.length === 1 ? '' : 's') + '.'];
+    lines = lines.concat(tr.length ? tr.map(function (t) { return '• ' + t.from + ' pays ' + t.to + ' ' + money(t.amount); }) : ['Everyone is square.']);
+    copy(lines.join('\n'), 'Summary copied');
+  });
+
+  $('shareLink').addEventListener('click', function () {
+    var url = location.href.split('#')[0] + '#g=' + S.encodeState(state);
+    copy(url, 'Share link copied');
+  });
+
+  $('exportJson').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (state.name || 'evensplit').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() + '.json';
+    a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $('importJson').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var f = this.files[0]; if (!f) return;
+    f.text().then(function (txt) {
+      var s = S.validateState(JSON.parse(txt));
+      if (confirm('Replace the current group with "' + (s.name || 'imported group') + '"?')) { state = s; save(); render(); toast('Group imported'); }
+    }).catch(function () { alert('That file is not an EvenSplit group.'); });
+    this.value = '';
+  });
+
+  $('resetAll').addEventListener('click', function () {
+    if (confirm('Clear all people and expenses?')) { state = blank(); save(); render(); }
+  });
+
+  // Open a shared link: #g=...
+  function fromHash() {
+    var m = location.hash.match(/^#g=([A-Za-z0-9_-]+)$/);
+    if (!m) return;
+    try {
+      var s = S.decodeState(m[1]);
+      var hasData = state.people.length || state.expenses.length;
+      if (!hasData || confirm('Open the shared group "' + (s.name || 'group') + '"? It replaces what you have here.')) { state = s; save(); }
+    } catch (e) { alert('That share link is broken or incomplete.'); }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  window.addEventListener('hashchange', function () { fromHash(); render(); });
+
+  fromHash();
+  render();
+})();
+</script>
+</body>
+</html>
